@@ -8,5 +8,7 @@ FractionalResult value_weight_ratio(
     const vector<Item>& items,
     int capacity
 );
+FractionalResult highest_value_first(const vector<Item>& items, int capacity);
+FractionalResult lowest_weight_first(const vector<Item>& items, int capacity);
 
 #endif
