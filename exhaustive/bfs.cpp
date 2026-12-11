@@ -11,8 +11,8 @@ struct BFSNode {
 };
 
 KnapsackResult breadth_first_search(
-    const vector<Item>& items,
-    int capacity)
+            int capacity,
+            const vector<Item>& items)
 {
     KnapsackResult result;
 
