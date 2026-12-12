@@ -1,4 +1,5 @@
 #include "../common/structures.hpp"
+#include "exhaustive.hpp"
 #include <queue>
 #include <stack>
 #include <tuple>
@@ -7,7 +8,7 @@
 
 using namespace std; // Pour utiliser la nomination  Stack directement
 
-KnapsackResult KnapsackDFSIterative(int capacity, const vector<Item> &items)
+KnapsackResult KnapsackDFSIterative(const vector<Item>& items, int capacity)
 {
     int n = items.size();
     int best_val = 0;
@@ -22,7 +23,7 @@ KnapsackResult KnapsackDFSIterative(int capacity, const vector<Item> &items)
         auto [idx, rem_w, val, w, chosen] = st.top(); // auto difinie le type de valeur retourner par .top()
         st.pop();
 
-        if (idx == n || rem_w == 0)
+        if (idx == n )
         { // tous les items revues ou sac plein
             if (val > best_val)
             {

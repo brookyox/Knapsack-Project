@@ -1,4 +1,5 @@
 #include "../common/structures.hpp"
+#include "exhaustive.hpp"
 #include <queue>
 #include <stack>
 #include <tuple>
@@ -7,7 +8,11 @@
 
 
 // 1. Recursive 0/1 Knapsack
-KnapsackResult KnapsackDFSRecursive(int idx, int rem_w, const vector<Item>& items) {
+KnapsackResult dfsRecursiveHelper(
+    int idx,
+    int rem_w,
+    const vector<Item>& items
+) {
     int n = items.size();
 
     if (idx == n || rem_w == 0) {
@@ -15,12 +20,12 @@ KnapsackResult KnapsackDFSRecursive(int idx, int rem_w, const vector<Item>& item
     }
 
     if (items[idx].weight > rem_w) {
-        return KnapsackDFSRecursive(idx + 1, rem_w, items);
+        return dfsRecursiveHelper(idx + 1, rem_w, items);
     }
 
-    KnapsackResult exclude_res = KnapsackDFSRecursive(idx + 1, rem_w, items);
+    KnapsackResult exclude_res = dfsRecursiveHelper(idx + 1, rem_w, items);
 
-    KnapsackResult include_res = KnapsackDFSRecursive(idx + 1, rem_w - items[idx].weight, items);
+    KnapsackResult include_res = dfsRecursiveHelper(idx + 1, rem_w - items[idx].weight, items);
     include_res.totalValue += items[idx].profit;
     include_res.totalWeight += items[idx].weight;
     include_res.selectedItems.push_back(items[idx].id);
@@ -29,4 +34,8 @@ KnapsackResult KnapsackDFSRecursive(int idx, int rem_w, const vector<Item>& item
         return include_res;
     }
     return exclude_res;
+}
+KnapsackResult KnapsackDFSRecursive(const vector<Item>& items,int capacity
+) {
+    return dfsRecursiveHelper(0, capacity, items);
 }

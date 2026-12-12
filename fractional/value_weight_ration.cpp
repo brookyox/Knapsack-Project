@@ -12,7 +12,7 @@ FractionalResult value_weight_ratio(
 {
     FractionalResult result;
 
-    if (capacity <= 0)
+    if (capacity < 0)
         return result;
 
     // Work on a copy to avoid modifying the original items

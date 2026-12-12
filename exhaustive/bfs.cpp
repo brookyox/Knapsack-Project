@@ -1,4 +1,4 @@
-#include "bfs.hpp"
+#include "exhaustive.hpp"
 #include <queue>
 
 using namespace std;
@@ -10,9 +10,7 @@ struct BFSNode {
     vector<int> selectedItems;
 };
 
-KnapsackResult breadth_first_search(
-            int capacity,
-            const vector<Item>& items)
+KnapsackResult breadth_first_search(const vector<Item>& items, int capacity)
 {
     KnapsackResult result;
 

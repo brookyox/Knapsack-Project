@@ -3,7 +3,7 @@
 
 FractionalResult lowest_weight_first(const vector<Item>& items, int capacity) {
     FractionalResult result;
-    if (capacity <= 0) return result;
+    if (capacity < 0) return result;
 
     vector<Item> sorted = items;
     sort(sorted.begin(), sorted.end(), [](const Item& a, const Item& b) {
