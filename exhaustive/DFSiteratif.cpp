@@ -1,54 +1,86 @@
 #include "../common/structures.hpp"
 #include "exhaustive.hpp"
-#include <queue>
+#include <chrono>
 #include <stack>
 #include <tuple>
-#include <utility>
 #include <vector>
 
-using namespace std; // Pour utiliser la nomination  Stack directement
+using namespace std;
 
-KnapsackResult KnapsackDFSIterative(const vector<Item>& items, int capacity)
+KnapsackResult KnapsackDFSIterative(
+    const vector<Item>& items,
+    int capacity,
+    chrono::steady_clock::time_point deadline
+)
 {
-    int n = items.size();
-    int best_val = 0;
-    int best_w = 0;
-    vector<int> best_chosen;
+    KnapsackResult result;
+
+    if (capacity < 0)
+        return result;
+
+    int n = static_cast<int>(items.size());
 
     stack<tuple<int, int, int, int, vector<int>>> st;
-    st.push({0, capacity, 0, 0, {}});
+
+    // Initial state:
+    // index, remaining capacity, value, weight, selected items.
+    st.push(make_tuple(0, capacity, 0, 0, vector<int>()));
 
     while (!st.empty())
     {
-        auto [idx, rem_w, val, w, chosen] = st.top(); // auto difinie le type de valeur retourner par .top()
+        // Check timeout.
+        if (chrono::steady_clock::now() >= deadline)
+        {
+            result.timedOut = true;
+            return result;
+        }
+
+        int idx = get<0>(st.top());
+        int rem_w = get<1>(st.top());
+        int val = get<2>(st.top());
+        int w = get<3>(st.top());
+        vector<int> chosen = get<4>(st.top());
+
         st.pop();
 
-        if (idx == n )
-        { // tous les items revues ou sac plein
-            if (val > best_val)
+        // All items have been considered.
+        if (idx == n)
+        {
+            if (val > result.totalValue)
             {
-                best_val = val;
-                best_w = w;
-                best_chosen = chosen;
+                result.totalValue = val;
+                result.totalWeight = w;
+                result.selectedItems = chosen;
             }
         }
         else
         {
+            // Option 1: exclude the current item.
+            st.push(make_tuple(
+                idx + 1,
+                rem_w,
+                val,
+                w,
+                chosen
+            ));
 
-            st.push({idx + 1, rem_w, val, w, chosen}); // l'item[idx] exclue
-
-            if (items[idx].weight <= rem_w)
-            { // l'item[idx] est inclue
+            // Option 2: include the current item.
+            if (items[idx].weight >= 0 &&
+                items[idx].weight <= rem_w)
+            {
                 vector<int> next_chosen = chosen;
                 next_chosen.push_back(items[idx].id);
-                st.push({idx + 1,
-                         rem_w - items[idx].weight,
-                         val + items[idx].profit,
-                         w + items[idx].weight,
-                         next_chosen});
+
+                st.push(make_tuple(
+                    idx + 1,
+                    rem_w - items[idx].weight,
+                    val + items[idx].profit,
+                    w + items[idx].weight,
+                    next_chosen
+                ));
             }
         }
     }
 
-    return KnapsackResult{best_val, best_w, best_chosen};
+    return result;
 }

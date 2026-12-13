@@ -1,16 +1,24 @@
+#include "../common/structures.hpp"
 #include "exhaustive.hpp"
+#include <chrono>
 #include <queue>
+#include <vector>
 
 using namespace std;
 
-struct BFSNode {
+struct BFSNode
+{
     int level;
     int totalWeight;
     int totalValue;
     vector<int> selectedItems;
 };
 
-KnapsackResult breadth_first_search(const vector<Item>& items, int capacity)
+KnapsackResult breadth_first_search(
+    const vector<Item>& items,
+    int capacity,
+    chrono::steady_clock::time_point deadline
+)
 {
     KnapsackResult result;
 
@@ -19,10 +27,17 @@ KnapsackResult breadth_first_search(const vector<Item>& items, int capacity)
 
     queue<BFSNode> q;
 
-    q.push({0, 0, 0, {}});
+    q.push({0, 0, 0, vector<int>()});
 
     while (!q.empty())
     {
+        // Check timeout.
+        if (chrono::steady_clock::now() >= deadline)
+        {
+            result.timedOut = true;
+            return result;
+        }
+
         BFSNode current = q.front();
         q.pop();
 
@@ -40,12 +55,13 @@ KnapsackResult breadth_first_search(const vector<Item>& items, int capacity)
 
         const Item& item = items[current.level];
 
-        // Exclude the current item.
+        // Option 1: exclude the current item.
         BFSNode excludeNode = current;
         excludeNode.level++;
+
         q.push(excludeNode);
 
-        // Include the current item if capacity allows.
+        // Option 2: include the current item if capacity allows.
         if (item.weight >= 0 &&
             current.totalWeight + item.weight <= capacity)
         {

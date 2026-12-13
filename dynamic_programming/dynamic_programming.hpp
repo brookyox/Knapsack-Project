@@ -1,5 +1,5 @@
-#ifndef DYNAMIC_PROGRAMING_HPP
-#define DYNAMIC_PROGRAMING_HPP
+#ifndef DYNAMIC_PROGRAMMING_HPP
+#define DYNAMIC_PROGRAMMING_HPP
 
 #include "../common/structures.hpp"
 

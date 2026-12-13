@@ -1,5 +1,5 @@
 
-#include "dynamic_programing.hpp"
+#include "dynamic_programming.hpp"
 #include <algorithm>
 #include <vector>
 

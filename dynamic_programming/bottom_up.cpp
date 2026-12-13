@@ -1,5 +1,5 @@
 
-#include "dynamic_programing.hpp"
+#include "dynamic_programming.hpp"
 #include <algorithm>
 #include <vector>
 // Bottom-Up Dynamic Programming (Tabulation) for the 0/1 knapsack.
