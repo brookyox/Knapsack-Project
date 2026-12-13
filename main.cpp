@@ -22,31 +22,36 @@ using namespace std;
 struct BenchmarkConfig
 {
     string size;
+
     int fractionalBatchSize;
     int dpBatchSize;
     int exhaustiveBatchSize;
-    int repetitions;
+
+    int fractionalRepetitions;
+    int dpRepetitions;
+    int exhaustiveRepetitions;
 };
 
 vector<BenchmarkConfig> problemSizes = {
-    {"0010", 100, 100, 20, 10},
-    {"0020", 100, 100, 10, 10},
-    {"0030", 100, 50, 5, 10},
-    {"0050", 100, 20, 2, 10},
-    {"0075", 100, 20, 2, 10},
-    {"0100", 100, 10, 1, 10},
+    {"0010", 100, 100, 20, 5, 5, 1},
+    {"0020", 100, 100, 10, 5, 5, 1},
+    {"0030", 100, 50, 5, 3, 3, 1},
+    {"0050", 100, 20, 2, 1, 1, 1},
+    {"0075", 100, 20, 2, 1, 1, 1},
+    {"0100", 100, 10, 1, 1, 1, 1},
 
-    {"0150", 50, 5, 1, 10},
-    {"0250", 50, 2, 1, 10},
-    {"0400", 50, 1, 1, 10},
-    {"0650", 50, 1, 1, 10},
+    {"0150", 50, 5, 1, 1, 1, 1},
+    {"0250", 50, 2, 1, 1, 1, 1},
+    {"0400", 50, 1, 1, 1, 1, 1},
+    {"0650", 50, 1, 1, 1, 1, 1},
 
-    {"1000", 20, 1, 1, 10},
-    {"1600", 20, 1, 1, 10},
-    {"2500", 20, 1, 1, 10},
+    {"1000", 20, 1, 1, 1, 1, 1},
+    {"1600", 20, 1, 1, 1, 1, 1},
+    {"2500", 20, 1, 1, 1, 1, 1},
 
-    {"4000", 10, 1, 1, 10},
-    {"10000", 10, 1, 1, 10}};
+    {"4000", 10, 1, 1, 1, 1, 1},
+    {"10000", 10, 1, 1, 1, 1, 1}
+};
 
 // Timeout for each Exhaustive execution, in seconds.
 // Set to 0 to disable timeout.
@@ -208,7 +213,7 @@ int main()
                         instances,
                         algorithm.name,
                         algorithm.function,
-                        size.repetitions,
+                        size.fractionalRepetitions,
                         size.fractionalBatchSize,
                         output);
 
@@ -245,7 +250,7 @@ int main()
                         instances,
                         algorithm.name,
                         algorithm.function,
-                        size.repetitions,
+                        size.dpRepetitions,
                         size.dpBatchSize,
                         output);
 
@@ -286,7 +291,7 @@ int main()
                         instances,
                         algorithm.name,
                         algorithm.function,
-                        size.repetitions,
+                        size.exhaustiveRepetitions,
                         output,
                         EXHAUSTIVE_TIMEOUT_SECONDS);
 
