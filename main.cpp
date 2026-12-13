@@ -50,12 +50,11 @@ vector<BenchmarkConfig> problemSizes = {
     {"2500", 20, 1, 1, 1, 1, 1},
 
     {"4000", 10, 1, 1, 1, 1, 1},
-    {"10000", 10, 1, 1, 1, 1, 1}
-};
+    {"10000", 10, 1, 1, 1, 1, 1}};
 
 // Timeout for each Exhaustive execution, in seconds.
 // Set to 0 to disable timeout.
-const double EXHAUSTIVE_TIMEOUT_SECONDS = 2.0;
+const double EXHAUSTIVE_TIMEOUT_SECONDS = 1.0;
 
 // --------------------------------------------------
 // Algorithm function types
