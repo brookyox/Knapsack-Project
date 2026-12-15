@@ -2,17 +2,22 @@
 #ifndef BENCHMARK_HPP
 #define BENCHMARK_HPP
 
-#include "../common/structures.hpp"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 
-#include <chrono>
-#include <fstream>
-#include <iomanip>
-#include <stdexcept>
-#include <string>
-#include <vector>
+#include "../common/structures.hpp"
 
 #include <windows.h>
 #include <psapi.h>
+
+#include <iostream>
+#include <fstream>
+#include <chrono>
+#include <string>
+#include <vector>
+#include <iomanip>
+#include <stdexcept>
 
 using namespace std;
 
@@ -24,21 +29,91 @@ using namespace std;
 class PeakMemoryMonitor
 {
 private:
-    size_t baselineBytes;
-    size_t baselinePeakBytes;
-    size_t peakBytes;
+
+    HANDLE monitorThread;
+    HANDLE stopEvent;
+
+    size_t baselineWorkingSet;
+    size_t baselinePrivate;
+
+    size_t peakWorkingSet;
+    size_t peakPrivate;
+
+    struct MonitorData
+    {
+        HANDLE stopEvent;
+
+        size_t peakWorkingSet;
+        size_t peakPrivate;
+    };
+
+    MonitorData data;
+
+    // --------------------------------------------------
+    // Monitoring thread
+    // --------------------------------------------------
+
+    static DWORD WINAPI monitorMemory(LPVOID parameter)
+    {
+        MonitorData* monitor =
+            static_cast<MonitorData*>(parameter);
+
+        while (true)
+        {
+            if (WaitForSingleObject(monitor->stopEvent, 1)
+                == WAIT_OBJECT_0)
+            {
+                break;
+            }
+
+            PROCESS_MEMORY_COUNTERS_EX counters;
+            ZeroMemory(&counters, sizeof(counters));
+
+            counters.cb = sizeof(counters);
+
+            if (GetProcessMemoryInfo(
+                    GetCurrentProcess(),
+                    reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+                    sizeof(counters)))
+            {
+                size_t workingSet =
+                    static_cast<size_t>(counters.WorkingSetSize);
+
+                size_t privateMemory =
+                    static_cast<size_t>(counters.PrivateUsage);
+
+                if (workingSet > monitor->peakWorkingSet)
+                {
+                    monitor->peakWorkingSet = workingSet;
+                }
+
+                if (privateMemory > monitor->peakPrivate)
+                {
+                    monitor->peakPrivate = privateMemory;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+
+    // --------------------------------------------------
+    // Read current memory
+    // --------------------------------------------------
 
     static bool getMemoryInfo(
         size_t& workingSet,
-        size_t& peakWorkingSet
-    )
+        size_t& privateMemory)
     {
-        PROCESS_MEMORY_COUNTERS counters;
+        PROCESS_MEMORY_COUNTERS_EX counters;
+        ZeroMemory(&counters, sizeof(counters));
+
         counters.cb = sizeof(counters);
 
         if (!GetProcessMemoryInfo(
                 GetCurrentProcess(),
-                &counters,
+                reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
                 sizeof(counters)))
         {
             return false;
@@ -47,50 +122,154 @@ private:
         workingSet =
             static_cast<size_t>(counters.WorkingSetSize);
 
-        peakWorkingSet =
-            static_cast<size_t>(counters.PeakWorkingSetSize);
+        privateMemory =
+            static_cast<size_t>(counters.PrivateUsage);
 
         return true;
     }
 
+
 public:
 
+    // --------------------------------------------------
+    // Constructor
+    // --------------------------------------------------
+
     PeakMemoryMonitor()
+        : monitorThread(NULL),
+          stopEvent(NULL),
+          baselineWorkingSet(0),
+          baselinePrivate(0),
+          peakWorkingSet(0),
+          peakPrivate(0)
     {
-        size_t currentPeak = 0;
+        if (!getMemoryInfo(
+                baselineWorkingSet,
+                baselinePrivate))
+        {
+            throw runtime_error(
+                "Could not read baseline memory");
+        }
 
-        if (!getMemoryInfo(baselineBytes, currentPeak))
-            throw runtime_error("Could not read baseline memory");
+        peakWorkingSet = baselineWorkingSet;
+        peakPrivate = baselinePrivate;
 
-        baselinePeakBytes = currentPeak;
-        peakBytes = currentPeak;
+        stopEvent = CreateEvent(
+            NULL,
+            TRUE,
+            FALSE,
+            NULL
+        );
+
+        if (stopEvent == NULL)
+        {
+            throw runtime_error(
+                "Could not create memory monitor event");
+        }
+
+        data.stopEvent = stopEvent;
+
+        data.peakWorkingSet = peakWorkingSet;
+        data.peakPrivate = peakPrivate;
+
+        monitorThread = CreateThread(
+            NULL,
+            0,
+            monitorMemory,
+            &data,
+            0,
+            NULL
+        );
+
+        if (monitorThread == NULL)
+        {
+            CloseHandle(stopEvent);
+            stopEvent = NULL;
+
+            throw runtime_error(
+                "Could not start memory monitor thread");
+        }
     }
+
+
+    // --------------------------------------------------
+    // Stop monitoring
+    // --------------------------------------------------
 
     void stop()
     {
-        size_t currentWorkingSet = 0;
-        size_t currentPeak = 0;
+        if (monitorThread == NULL)
+        {
+            return;
+        }
 
-        if (!getMemoryInfo(currentWorkingSet, currentPeak))
-            throw runtime_error("Could not read peak memory");
+        // Ask the monitoring thread to stop.
+        SetEvent(stopEvent);
 
-        peakBytes = currentPeak;
+        // Wait until the thread has completely finished.
+        WaitForSingleObject(
+            monitorThread,
+            INFINITE
+        );
+
+        // The thread no longer accesses these values.
+        peakWorkingSet = data.peakWorkingSet;
+        peakPrivate = data.peakPrivate;
+
+        // Release Windows handles.
+        CloseHandle(monitorThread);
+        CloseHandle(stopEvent);
+
+        monitorThread = NULL;
+        stopEvent = NULL;
     }
+
+
+    // --------------------------------------------------
+    // Destructor
+    // --------------------------------------------------
+
+    ~PeakMemoryMonitor()
+    {
+        stop();
+    }
+
+
+    // --------------------------------------------------
+    // Memory getters
+    // --------------------------------------------------
 
     size_t getBaselineBytes() const
     {
-        return baselineBytes;
+        return baselineWorkingSet;
     }
 
     size_t getPeakBytes() const
     {
-        return peakBytes;
+        return peakWorkingSet;
     }
 
     size_t getAdditionalPeakBytes() const
     {
-        return peakBytes > baselinePeakBytes
-            ? peakBytes - baselinePeakBytes
+        return peakWorkingSet > baselineWorkingSet
+            ? peakWorkingSet - baselineWorkingSet
+            : 0;
+    }
+
+    size_t getBaselinePrivateBytes() const
+    {
+        return baselinePrivate;
+    }
+
+    size_t getPeakPrivateBytes() const
+    {
+        return peakPrivate;
+    }
+
+    size_t getAdditionalPrivateBytes() const
+    {
+        return peakPrivate > baselinePrivate
+            ? peakPrivate - baselinePrivate
             : 0;
     }
 };
@@ -108,7 +287,8 @@ inline double bytesToMB(size_t bytes)
 
 
 // --------------------------------------------------
-// Normal benchmark: Fractional and Dynamic Programming
+// Normal benchmark:
+// Fractional and Dynamic Programming
 // --------------------------------------------------
 
 template <typename Result, typename Algorithm>
@@ -122,10 +302,15 @@ void benchmark(
 )
 {
     if (repetitions <= 0 || BATCH_SIZE <= 0)
-        throw invalid_argument("Invalid benchmark configuration");
+    {
+        throw invalid_argument(
+            "Invalid benchmark configuration");
+    }
 
     if (!output.is_open())
+    {
         throw runtime_error("Output file is not open");
+    }
 
     for (const Instance& instance : instances)
     {
@@ -133,7 +318,7 @@ void benchmark(
 
         Result result{};
 
-        // Start memory measurement.
+        // Start memory monitoring for this instance.
         PeakMemoryMonitor memoryMonitor;
 
         for (int r = 0; r < repetitions; r++)
@@ -151,14 +336,17 @@ void benchmark(
             auto end = chrono::steady_clock::now();
 
             double elapsed =
-                chrono::duration<double, micro>(end - start).count();
+                chrono::duration<double, micro>(
+                    end - start
+                ).count();
 
             totalTime += elapsed / BATCH_SIZE;
         }
 
-        double averageTime = totalTime / repetitions;
+        double averageTime =
+            totalTime / repetitions;
 
-        // Finish memory measurement.
+        // Stop memory monitoring.
         memoryMonitor.stop();
 
         double baselineMB =
@@ -170,6 +358,16 @@ void benchmark(
         double additionalPeakMB =
             bytesToMB(memoryMonitor.getAdditionalPeakBytes());
 
+        double baselinePrivateMB =
+            bytesToMB(memoryMonitor.getBaselinePrivateBytes());
+
+        double peakPrivateMB =
+            bytesToMB(memoryMonitor.getPeakPrivateBytes());
+
+        double additionalPrivateMB =
+            bytesToMB(memoryMonitor.getAdditionalPrivateBytes());
+
+        // Write CSV result.
         output << algorithmName << ","
                << instance.instance_id << ","
                << instance.family << ","
@@ -180,15 +378,21 @@ void benchmark(
                << baselineMB << ","
                << peakMB << ","
                << additionalPeakMB << ","
+               << baselinePrivateMB << ","
+               << peakPrivateMB << ","
+               << additionalPrivateMB << ","
                << "COMPLETED,"
                << result.totalValue << ","
                << result.totalWeight << "\n";
+
+        output.flush();
     }
 }
 
 
 // --------------------------------------------------
-// Exhaustive benchmark: Recursive DFS, Iterative DFS, BFS
+// Exhaustive benchmark:
+// Recursive DFS, Iterative DFS, BFS
 // --------------------------------------------------
 
 template <typename Algorithm>
@@ -202,10 +406,15 @@ void benchmarkExhaustive(
 )
 {
     if (repetitions <= 0 || timeoutSeconds < 0)
-        throw invalid_argument("Invalid benchmark configuration");
+    {
+        throw invalid_argument(
+            "Invalid benchmark configuration");
+    }
 
     if (!output.is_open())
+    {
         throw runtime_error("Output file is not open");
+    }
 
     for (const Instance& instance : instances)
     {
@@ -216,21 +425,22 @@ void benchmarkExhaustive(
 
         KnapsackResult result{};
 
-        // Start memory measurement.
+        // Start memory monitoring for this instance.
         PeakMemoryMonitor memoryMonitor;
 
         for (int r = 0; r < repetitions; r++)
         {
             auto start = chrono::steady_clock::now();
 
-            // Zero means no timeout.
             chrono::steady_clock::time_point deadline =
                 timeoutSeconds == 0
                     ? chrono::steady_clock::time_point::max()
                     : start + chrono::duration_cast<
                         chrono::steady_clock::duration>(
-                            chrono::duration<double>(timeoutSeconds)
-                      );
+                            chrono::duration<double>(
+                                timeoutSeconds
+                            )
+                        );
 
             result = algorithm(
                 instance.items,
@@ -241,7 +451,9 @@ void benchmarkExhaustive(
             auto end = chrono::steady_clock::now();
 
             lastElapsed =
-                chrono::duration<double, micro>(end - start).count();
+                chrono::duration<double, micro>(
+                    end - start
+                ).count();
 
             totalTime += lastElapsed;
 
@@ -252,7 +464,7 @@ void benchmarkExhaustive(
             }
         }
 
-        // Finish memory measurement.
+        // Stop memory monitoring.
         memoryMonitor.stop();
 
         double baselineMB =
@@ -264,9 +476,18 @@ void benchmarkExhaustive(
         double additionalPeakMB =
             bytesToMB(memoryMonitor.getAdditionalPeakBytes());
 
+        double baselinePrivateMB =
+            bytesToMB(memoryMonitor.getBaselinePrivateBytes());
+
+        double peakPrivateMB =
+            bytesToMB(memoryMonitor.getPeakPrivateBytes());
+
+        double additionalPrivateMB =
+            bytesToMB(memoryMonitor.getAdditionalPrivateBytes());
+
+        // Write timeout result.
         if (timedOut)
         {
-            // Record the actual duration of the timed-out execution.
             output << algorithmName << ","
                    << instance.instance_id << ","
                    << instance.family << ","
@@ -277,11 +498,15 @@ void benchmarkExhaustive(
                    << baselineMB << ","
                    << peakMB << ","
                    << additionalPeakMB << ","
+                   << baselinePrivateMB << ","
+                   << peakPrivateMB << ","
+                   << additionalPrivateMB << ","
                    << "TIMEOUT,,\n";
         }
         else
         {
-            double averageTime = totalTime / repetitions;
+            double averageTime =
+                totalTime / repetitions;
 
             output << algorithmName << ","
                    << instance.instance_id << ","
@@ -293,11 +518,17 @@ void benchmarkExhaustive(
                    << baselineMB << ","
                    << peakMB << ","
                    << additionalPeakMB << ","
+                   << baselinePrivateMB << ","
+                   << peakPrivateMB << ","
+                   << additionalPrivateMB << ","
                    << "COMPLETED,"
                    << result.totalValue << ","
                    << result.totalWeight << "\n";
         }
+
+        output.flush();
     }
 }
+
 
 #endif

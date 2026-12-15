@@ -1,0 +1,13 @@
+n,algorithm,tested_instances,completed_instances,timeout_instances,completion_rate_percent
+10,BFS,1000,1000,0,100.0
+10,Iterative DFS,1000,1000,0,100.0
+10,Recursive DFS,1000,1000,0,100.0
+20,BFS,1000,676,324,67.6
+20,Iterative DFS,1000,546,454,54.6
+20,Recursive DFS,1000,1000,0,100.0
+30,BFS,1000,196,804,19.6
+30,Iterative DFS,1000,200,800,20.0
+30,Recursive DFS,1000,200,800,20.0
+50,BFS,1000,102,898,10.2
+50,Iterative DFS,1000,102,898,10.2
+50,Recursive DFS,1000,108,892,10.8

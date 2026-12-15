@@ -33,20 +33,19 @@ struct BenchmarkConfig
 };
 
 vector<BenchmarkConfig> problemSizes = {
-    /*{"0010", 100, 100, 20, 5, 5, 1},
+    {"0010", 100, 100, 20, 5, 5, 1},
     {"0020", 100, 100, 10, 5, 5, 1},
     {"0030", 100, 50, 5, 3, 3, 1},
     {"0050", 100, 20, 2, 1, 1, 1},
-    {"0075", 100, 20, 2, 1, 1, 1},
-    {"0100", 100, 10, 1, 1, 1, 1},
+    /*{"0075", 100, 20, 2, 1, 1, 1},
 
     {"0150", 50, 5, 1, 1, 1, 1},
     {"0250", 50, 2, 1, 1, 1, 1},
     {"0400", 50, 1, 1, 1, 1, 1},
-    {"0650", 50, 1, 1, 1, 1, 1},*/
+    {"0650", 50, 1, 1, 1, 1, 1},
 
     {"1000", 20, 1, 1, 1, 1, 1}
-    /*{"1600", 20, 1, 1, 1, 1, 1},
+    {"1600", 20, 1, 1, 1, 1, 1},
     {"2500", 20, 1, 1, 1, 1, 1},
 
     {"4000", 10, 1, 1, 1, 1, 1},
@@ -142,15 +141,17 @@ vector<Strategy> strategies = {
 // CSV header
 // --------------------------------------------------
 
-void writeCSVHeader(ofstream &output)
+void writeCSVHeader(ofstream& output)
 {
-    output
-        << "algorithm,instance_id,family,n,capacity,"
-        << "average_time_us,"
-        << "baseline_memory_mb,"
-        << "peak_memory_mb,"
-        << "additional_peak_memory_mb,"
-        << "status,total_value,total_weight\n";
+    output << "algorithm,instance_id,family,n,capacity,"
+           << "average_time_us,"
+           << "baseline_memory_mb,"
+           << "peak_memory_mb,"
+           << "additional_peak_memory_mb,"
+           << "baseline_private_mb,"
+           << "peak_private_mb,"
+           << "additional_private_mb,"
+           << "status,total_value,total_weight\n";
 }
 
 // --------------------------------------------------
@@ -187,7 +188,7 @@ int main()
                 cout << "\nStrategy: "
                      << strategy.name << endl;
 
-                /*// ------------------------------------------
+                // ------------------------------------------
                 // Fractional algorithms
                 // ------------------------------------------
 
@@ -196,7 +197,7 @@ int main()
                 {
                     string resultsFile =
                         "results/fractional/" + algorithm.name +
-                        "_n" + size.size + ".csv";
+                        "_n" + size.size + "memory.csv";
 
                     ofstream output(resultsFile);
 
@@ -221,7 +222,7 @@ int main()
 
                     cout << algorithm.name
                          << " completed!" << endl;
-                }*/
+                }
 
                 // ------------------------------------------
                 // Dynamic Programming algorithms
@@ -233,7 +234,7 @@ int main()
                     string resultsFile =
                         "results/dynamic_programming/" +
                         algorithm.name +
-                        "_n" + size.size + ".csv";
+                        "_n" + size.size + "memory.csv";
 
                     ofstream output(resultsFile);
 
@@ -259,7 +260,7 @@ int main()
                     cout << algorithm.name
                          << " completed!" << endl;
                 }
-                /*
+
                 // ------------------------------------------
                 // Exhaustive algorithms
                 // ------------------------------------------
@@ -270,7 +271,7 @@ int main()
                     string resultsFile =
                         "results/exhaustive/" +
                         algorithm.name +
-                        "_n" + size.size + ".csv";
+                        "_n" + size.size + "memory.csv";
 
                     ofstream output(resultsFile);
 
@@ -299,7 +300,7 @@ int main()
 
                     cout << algorithm.name
                          << " completed!" << endl;
-                }*/
+                }
             }
         }
 

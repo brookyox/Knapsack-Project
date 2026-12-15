@@ -1,0 +1,4 @@
+algorithm,largest_n_with_100_percent_completion,largest_n_with_at_least_one_completion,total_tested_instances,total_completed_instances,total_timeouts
+Recursive DFS,20,50,4000,2308,1692
+Iterative DFS,10,50,4000,1848,2152
+BFS,10,50,4000,1974,2026
