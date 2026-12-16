@@ -968,6 +968,279 @@ def plot_memory(data, folder_name):
             plot_dp_memory_vs_capacity(data, metric, ylabel)
 
 
+
+def plot_bottom_up_time_vs_capacity(data):
+
+    if data.empty:
+        print("[SKIP] No Dynamic Programming data.")
+        return
+
+    # Keep only Bottom-Up DP results.
+    bottom_up = data[
+    (data["algorithm"] == "Bottom Up") &
+    (data["status"] != "TIMEOUT") &
+    (data["capacity"] != 252450)
+    ].copy()
+
+    bottom_up = bottom_up.dropna(
+        subset=["capacity", "average_time_us"]
+    )
+
+    if bottom_up.empty:
+        print("[SKIP] No Bottom Up results.")
+        return
+
+    # Create capacity intervals of 5000.
+    interval_size = 20000
+    bottom_up["capacity_interval"] = (
+        bottom_up["capacity"] // interval_size
+    ) * interval_size
+
+    # Calculate average execution time per interval.
+    summary = (
+        bottom_up.groupby("capacity_interval")
+        .agg(
+            average_time=("average_time_us", "mean"),
+            min_capacity=("capacity", "min"),
+            max_capacity=("capacity", "max"),
+            instance_count=("capacity", "count")
+        )
+        .reset_index()
+        .sort_values("capacity_interval")
+    )
+
+    # Create readable interval labels.
+    summary["interval_label"] = summary.apply(
+        lambda row:
+        f'{int(row["min_capacity"]):,}–{int(row["max_capacity"]):,}',
+        axis=1
+    )
+
+    plt.figure(figsize=(11, 6))
+
+    plt.bar(
+        summary["interval_label"],
+        summary["average_time"],
+        width=0.65
+    )
+
+    plt.xlabel("Knapsack Capacity Intervals (W)")
+    plt.ylabel("Average Execution Time (µs)")
+    plt.title("Bottom-Up DP: Average Execution Time by Capacity Interval")
+
+    plt.xticks(rotation=35, ha="right")
+    plt.grid(axis="y", alpha=0.3)
+    plt.tight_layout()
+
+    path = OUTPUT_DIR / "12_bottom_up_time_vs_capacity.png"
+
+    plt.savefig(path, dpi=220, bbox_inches="tight")
+    plt.close()
+
+    print(f"[SAVED] {path.relative_to(ROOT)}")
+
+    # Save the numerical summary too.
+    summary.to_csv(
+        OUTPUT_DIR / "12_bottom_up_time_vs_capacity.csv",
+        index=False
+    )
+
+
+def plot_exhaustive_memory_comparison(data):
+
+    if data.empty:
+        print("[SKIP] No exhaustive memory data.")
+        return
+
+    required = [
+        "algorithm",
+        "n",
+        "additional_peak_memory_mb"
+    ]
+
+    if not all(col in data.columns for col in required):
+        print("[SKIP] Missing memory columns.")
+        return
+
+    valid = data.copy()
+
+    # Keep completed executions for a fair comparison.
+    if "status" in valid.columns:
+        valid = valid[
+            valid["status"].astype(str).str.upper().isin(
+                ["COMPLETED", "SUCCESS", "OK"]
+            )
+        ]
+
+    valid = valid.dropna(
+        subset=["n", "additional_peak_memory_mb"]
+    )
+
+    algorithms = [
+        "Recursive DFS",
+        "Iterative DFS",
+        "BFS"
+    ]
+
+    summary = (
+        valid[valid["algorithm"].isin(algorithms)]
+        .groupby(["n", "algorithm"])
+        ["additional_peak_memory_mb"]
+        .median()
+        .reset_index()
+        .sort_values("n")
+    )
+
+    if summary.empty:
+        print("[SKIP] No completed exhaustive memory results.")
+        return
+
+    plt.figure(figsize=(10, 6))
+
+    for algorithm in algorithms:
+
+        part = summary[summary["algorithm"] == algorithm]
+
+        if not part.empty:
+            plt.plot(
+                part["n"],
+                part["additional_peak_memory_mb"],
+                marker="o",
+                linewidth=2,
+                label=algorithm
+            )
+
+    plt.xlabel("Number of Items (n)")
+    plt.ylabel("Additional Peak Memory (MB)")
+    plt.title("Exhaustive Search: Memory Consumption vs Problem Size")
+
+    plt.grid(True, alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+
+    path = OUTPUT_DIR / "15_exhaustive_memory_comparison.png"
+
+    plt.savefig(path, dpi=220, bbox_inches="tight")
+    plt.close()
+
+    print(f"[SAVED] {path.relative_to(ROOT)}")
+
+
+def plot_recursive_vs_iterative_time(data):
+
+    if data.empty:
+        print("[SKIP] No exhaustive timing data.")
+        return
+
+    algorithms = [
+        "Recursive DFS",
+        "Iterative DFS"
+    ]
+
+    valid = data[
+        data["algorithm"].isin(algorithms)
+    ].copy()
+
+    # Only compare completed executions.
+    if "status" in valid.columns:
+        valid = valid[
+            valid["status"].astype(str).str.upper().isin(
+                ["COMPLETED", "SUCCESS", "OK"]
+            )
+        ]
+
+    valid = valid.dropna(
+        subset=["n", "average_time_us"]
+    )
+
+    if valid.empty:
+        print("[SKIP] No completed DFS results.")
+        return
+
+    summary = (
+        valid.groupby(["n", "algorithm"])
+        ["average_time_us"]
+        .median()
+        .reset_index()
+        .sort_values("n")
+    )
+
+    plt.figure(figsize=(10, 6))
+
+    for algorithm in algorithms:
+
+        part = summary[summary["algorithm"] == algorithm]
+
+        if not part.empty:
+            plt.plot(
+                part["n"],
+                part["average_time_us"] / 1000,
+                marker="o",
+                linewidth=2,
+                label=algorithm
+            )
+
+    plt.xlabel("Number of Items (n)")
+    plt.ylabel("Execution Time (ms)")
+    plt.title("Recursive DFS vs Iterative DFS: Execution Time")
+
+    plt.grid(True, alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+
+    path = OUTPUT_DIR / "16_recursive_vs_iterative_time.png"
+
+    plt.savefig(path, dpi=220, bbox_inches="tight")
+    plt.close()
+
+    print(f"[SAVED] {path.relative_to(ROOT)}")
+
+def plot_exhaustive_theoretical_space_complexity():
+
+    n_values = list(range(1, 31))
+
+    recursive_dfs = n_values
+    iterative_dfs = n_values
+    bfs = [2 ** n for n in n_values]
+
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(
+        n_values, recursive_dfs,
+        marker="o",
+        label="Recursive DFS - O(n)"
+    )
+
+    plt.plot(
+        n_values, iterative_dfs,
+        linestyle="--",
+        linewidth=2,
+        label="Iterative DFS - O(n)"
+    )
+
+    plt.plot(
+        n_values, bfs,
+        marker="s",
+        label="BFS - O(2^n)"
+    )
+
+    plt.yscale("log")
+    plt.xlabel("Number of Items (n)")
+    plt.ylabel("Theoretical Space Complexity (log scale)")
+    plt.title("Exhaustive Search: Theoretical Space Complexity")
+
+    plt.grid(True, which="both", alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+
+    path = OUTPUT_DIR / "17_exhaustive_theoretical_space_complexity.png"
+
+    plt.savefig(path, dpi=220, bbox_inches="tight")
+    plt.close()
+
+    print(f"[SAVED] {path.relative_to(ROOT)}")
+
+
 # --------------------------------------------------
 # Main
 # --------------------------------------------------
@@ -994,9 +1267,19 @@ def main():
     analyze_exhaustive_solutions(exhaustive)
     analyze_exhaustive_completion(exhaustive)
 
+    # Recursive vs Iterative DFS execution time
+    plot_recursive_vs_iterative_time(exhaustive)
+
+    # Exhaustive Search memory comparison
+    exhaustive_memory = load_memory_group("exhaustive")
+    plot_exhaustive_memory_comparison(exhaustive_memory)
+
     plot_dp(dp)
     plot_exhaustive_vs_dp(exhaustive, dp)
     plot_fractional(fractional)
+    plot_bottom_up_time_vs_capacity(dp)
+    plot_exhaustive_theoretical_space_complexity()
+
 
     # Additional memory graphs from the separate *memory.csv files.
     print("\nLoading memory benchmark CSV files...")

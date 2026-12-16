@@ -141,7 +141,7 @@ vector<Strategy> strategies = {
 // CSV header
 // --------------------------------------------------
 
-void writeCSVHeader(ofstream& output)
+void writeCSVHeader(ofstream &output)
 {
     output << "algorithm,instance_id,family,n,capacity,"
            << "average_time_us,"
@@ -197,7 +197,7 @@ int main()
                 {
                     string resultsFile =
                         "results/fractional/" + algorithm.name +
-                        "_n" + size.size + "memory.csv";
+                        "_n" + size.size + ".csv";
 
                     ofstream output(resultsFile);
 
@@ -234,7 +234,7 @@ int main()
                     string resultsFile =
                         "results/dynamic_programming/" +
                         algorithm.name +
-                        "_n" + size.size + "memory.csv";
+                        "_n" + size.size + ".csv";
 
                     ofstream output(resultsFile);
 
@@ -271,7 +271,7 @@ int main()
                     string resultsFile =
                         "results/exhaustive/" +
                         algorithm.name +
-                        "_n" + size.size + "memory.csv";
+                        "_n" + size.size + ".csv";
 
                     ofstream output(resultsFile);
 
