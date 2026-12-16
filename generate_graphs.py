@@ -751,6 +751,18 @@ def plot_fractional(data):
     ]
 
     gap_summary = values.groupby("n", as_index=False)[gap_cols].mean()
+    # Save mean solution-quality gap by problem size.
+    gap_summary_path = OUTPUT_DIR / "fractional_solution_quality_gap_by_n.csv"
+
+    gap_summary.to_csv(
+        gap_summary_path,
+        index=False,
+        float_format="%.4f"
+    )
+
+    print(f"[SAVED] {gap_summary_path.relative_to(ROOT)}")
+    print("\nFractional solution-quality gap by n:")
+    print(gap_summary.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
 
     plt.figure(figsize=(10, 6))
 
@@ -1241,6 +1253,430 @@ def plot_exhaustive_theoretical_space_complexity():
     print(f"[SAVED] {path.relative_to(ROOT)}")
 
 
+def analyze_dp_correctness(dp, exhaustive):
+    """
+    Compare Top-Down and Bottom-Up, then compare each DP algorithm
+    against each exhaustive algorithm on shared completed instances.
+    """
+
+    dp_algorithms = ["Top Down", "Bottom Up"]
+    exhaustive_algorithms = ["Recursive DFS", "Iterative DFS", "BFS"]
+
+    data = pd.concat([dp, exhaustive], ignore_index=True)
+
+    required = {"algorithm", "instance_id", "status", "total_value"}
+    if not required.issubset(data.columns):
+        print("[SKIP] Missing columns for correctness analysis.")
+        return
+
+    data = data[data["algorithm"].isin(
+        dp_algorithms + exhaustive_algorithms
+    )].copy()
+
+    data["total_value"] = pd.to_numeric(
+        data["total_value"], errors="coerce"
+    )
+
+    data = data.drop_duplicates(
+        subset=["algorithm", "instance_id"], keep="last"
+    )
+
+    values = data.pivot(
+        index="instance_id",
+        columns="algorithm",
+        values="total_value"
+    )
+
+    statuses = data.pivot(
+        index="instance_id",
+        columns="algorithm",
+        values="status"
+    )
+
+    summaries = []
+
+    def compare(a, b):
+        if a not in values.columns or b not in values.columns:
+            return
+
+        common = (
+            statuses[a].eq("COMPLETED")
+            & statuses[b].eq("COMPLETED")
+            & values[a].notna()
+            & values[b].notna()
+        )
+
+        count = int(common.sum())
+        matches = int(
+            (values.loc[common, a] == values.loc[common, b]).sum()
+        )
+        mismatches = count - matches
+
+        summaries.append({
+            "comparison": f"{a} vs {b}",
+            "comparable_instances": count,
+            "matching_instances": matches,
+            "mismatching_instances": mismatches,
+            "agreement_percent": (
+                100 * matches / count if count else float("nan")
+            )
+        })
+
+    # 1. Top-Down vs Bottom-Up
+    compare("Top Down", "Bottom Up")
+
+    # 2. Each DP implementation vs each exhaustive implementation
+    for dp_alg in dp_algorithms:
+        for ex_alg in exhaustive_algorithms:
+            compare(dp_alg, ex_alg)
+
+    summary = pd.DataFrame(summaries)
+
+    output = OUTPUT_DIR / "12_solution_correctness_summary.csv"
+    summary.to_csv(output, index=False)
+
+    print("\n=== SOLUTION CORRECTNESS ===")
+    print(summary.to_string(index=False))
+    print(f"\n[SAVED] {output.relative_to(ROOT)}")
+
+
+def generate_table7_values(exhaustive, dp):
+    """
+    Generate Table 7 from completed 0/1 benchmark executions.
+    Times are converted from microseconds to milliseconds.
+    """
+
+    algorithms = [
+        "Recursive DFS",
+        "Iterative DFS",
+        "BFS",
+        "Top Down",
+        "Bottom Up",
+    ]
+
+    # Keep the sizes required by the report, even if some were not tested.
+    sizes = [10, 20, 30, 50, 75, 100, 150, 250, 400, 650]
+
+    print("\n" + "=" * 75)
+    print("TABLE 7 - MEAN EXECUTION TIME (ms)")
+    print("=" * 75)
+
+    # Reuse the already-loaded data.
+    data = pd.concat([exhaustive, dp], ignore_index=True)
+
+    if data.empty:
+        print("[ERROR] No 0/1 benchmark data found.")
+        return
+
+    data = data[
+        data["algorithm"].isin(algorithms)
+        & (data["status"] == "COMPLETED")
+    ].copy()
+
+    data["n"] = pd.to_numeric(data["n"], errors="coerce")
+    data["average_time_us"] = pd.to_numeric(
+        data["average_time_us"], errors="coerce"
+    )
+
+    data = data.dropna(subset=["n", "average_time_us"])
+
+    # Calculate mean execution time in milliseconds.
+    summary = (
+        data.groupby(["n", "algorithm"])["average_time_us"]
+        .mean()
+        .div(1000)
+        .unstack("algorithm")
+        .reindex(index=sizes, columns=algorithms)
+    )
+
+    # Save the actual table as CSV.
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    output_path = OUTPUT_DIR / "table7_mean_execution_times.csv"
+
+    summary.to_csv(
+        output_path,
+        index_label="n",
+        float_format="%.3f",
+        na_rep="",
+    )
+
+    print(f"\n[SAVED] {output_path.relative_to(ROOT)}")
+
+    print("\nMean execution times (ms):")
+    print(summary.to_string(na_rep="—", float_format=lambda x: f"{x:.3f}"))
+
+    # Print LaTeX-ready rows for convenience.
+    print("\nLATEX-READY ROWS:")
+    print("n & Rec. DFS & Iter. DFS & BFS & Top-Down & Bottom-Up \\\\")
+
+    for n, row in summary.iterrows():
+        values = [
+            f"{value:.3f}" if pd.notna(value) else "--"
+            for value in row
+        ]
+
+        print(f"{int(n)} & " + " & ".join(values) + r" \\")
+
+    # Save completed-instance counts separately.
+    counts = (
+        data.groupby(["n", "algorithm"])
+        .size()
+        .unstack("algorithm")
+        .reindex(index=sizes, columns=algorithms)
+        .fillna(0)
+        .astype(int)
+    )
+
+    counts_path = OUTPUT_DIR / "table7_completed_instance_counts.csv"
+    counts.to_csv(counts_path, index_label="n")
+
+    print(f"\n[SAVED] {counts_path.relative_to(ROOT)}")
+    print("\nCompleted instances per algorithm and size:")
+    print(counts.to_string())
+
+    print("\n[INFO] Only COMPLETED executions are included.")
+    print("[INFO] Missing values mean no completed result was available.")
+
+
+
+def generate_greedy_quality_gap_csv(data):
+    """
+    Generate fractional greedy solution-quality gap CSVs.
+
+    Greedy Ratio is used as the optimal reference.
+    Generates:
+      1. Per-instance quality gaps.
+      2. Mean and maximum quality gaps grouped by n.
+    """
+
+    algorithms = ["Highest Value", "Lowest Weight", "Greedy Ratio"]
+
+    d = available(data, algorithms).copy()
+
+    if d.empty or "total_value" not in d.columns:
+        print("[SKIP] No fractional solution values available.")
+        return
+
+    # Keep only completed executions.
+    d = d[d["status"] == "COMPLETED"].copy()
+
+    d["total_value"] = pd.to_numeric(
+        d["total_value"], errors="coerce"
+    )
+    d["n"] = pd.to_numeric(d["n"], errors="coerce")
+
+    d = d.dropna(
+        subset=["instance_id", "n", "total_value"]
+    )
+
+    # Avoid duplicate results for the same algorithm and instance.
+    d = d.drop_duplicates(
+        subset=["algorithm", "instance_id"],
+        keep="last"
+    )
+
+    # Put the three algorithm results on the same row per instance.
+    values = d.pivot(
+        index=["instance_id", "n"],
+        columns="algorithm",
+        values="total_value"
+    )
+
+    if not all(alg in values.columns for alg in algorithms):
+        print("[SKIP] Not all three greedy algorithms are available.")
+        return
+
+    # Only compare instances completed by all three algorithms.
+    values = values.dropna(subset=algorithms).reset_index()
+
+    if values.empty:
+        print("[SKIP] No instances completed by all three algorithms.")
+        return
+
+    # Calculate percentage gaps relative to Greedy Ratio.
+    denominator = values["Greedy Ratio"].replace(0, float("nan"))
+
+    values["Highest Value gap (%)"] = (
+        100 * (values["Greedy Ratio"] - values["Highest Value"])
+        / denominator
+    )
+
+    values["Lowest Weight gap (%)"] = (
+        100 * (values["Greedy Ratio"] - values["Lowest Weight"])
+        / denominator
+    )
+
+    values["Greedy Ratio gap (%)"] = 0.0
+
+    # --------------------------------------------------
+    # 1. Per-instance CSV
+    # --------------------------------------------------
+
+    instance_path = OUTPUT_DIR / "greedy_quality_gap_by_instance.csv"
+
+    values.to_csv(
+        instance_path,
+        index=False,
+        float_format="%.6f"
+    )
+
+    print(f"[SAVED] {instance_path.relative_to(ROOT)}")
+
+    # --------------------------------------------------
+    # 2. Mean and maximum gap grouped by n
+    # --------------------------------------------------
+
+    summary = (
+        values.groupby("n")
+        .agg(
+            **{
+                "Highest value (mean)": (
+                    "Highest Value gap (%)", "mean"
+                ),
+                "Highest value (max)": (
+                    "Highest Value gap (%)", "max"
+                ),
+                "Lowest weight (mean)": (
+                    "Lowest Weight gap (%)", "mean"
+                ),
+                "Lowest weight (max)": (
+                    "Lowest Weight gap (%)", "max"
+                ),
+            }
+        )
+        .reset_index()
+        .sort_values("n")
+    )
+
+    summary_path = OUTPUT_DIR / "greedy_quality_gap_summary.csv"
+
+    summary.to_csv(
+        summary_path,
+        index=False,
+        float_format="%.3f"
+    )
+
+    print(f"[SAVED] {summary_path.relative_to(ROOT)}")
+
+    print("\n=== GREEDY SOLUTION-QUALITY GAP (%) ===")
+    print(summary.to_string(
+        index=False,
+        float_format=lambda x: f"{x:.3f}"
+    ))
+
+    print(f"\nInstances compared: {len(values)}")
+    print("[INFO] Only instances completed by all three algorithms are included.")
+
+
+def generate_table10_greedy_execution_csv(data):
+    """
+    Generate Table 10: Mean execution time (ms) of fractional
+    greedy strategies, grouped by number of items.
+    """
+
+    algorithms = [
+        "Highest Value",
+        "Lowest Weight",
+        "Greedy Ratio"
+    ]
+
+    sizes = [
+        10, 20, 30, 50, 75,
+        100, 150, 250, 400, 650,
+        1000, 1600, 2500, 4000, 10000
+    ]
+
+    print("\n" + "=" * 75)
+    print("TABLE 10 - GREEDY STRATEGIES EXECUTION TIME (ms)")
+    print("=" * 75)
+
+    d = available(data, algorithms).copy()
+
+    if d.empty:
+        print("[ERROR] No fractional benchmark data found.")
+        return
+
+    # Keep completed executions only.
+    d = d[d["status"] == "COMPLETED"].copy()
+
+    d["n"] = pd.to_numeric(d["n"], errors="coerce")
+    d["average_time_us"] = pd.to_numeric(
+        d["average_time_us"], errors="coerce"
+    )
+
+    d = d.dropna(
+        subset=["instance_id", "n", "average_time_us"]
+    )
+
+    # Avoid duplicate results for the same algorithm and instance.
+    d = d.drop_duplicates(
+        subset=["algorithm", "instance_id"],
+        keep="last"
+    )
+
+    # Calculate mean execution time in milliseconds.
+    summary = (
+        d.groupby(["n", "algorithm"])["average_time_us"]
+        .mean()
+        .div(1000)
+        .unstack("algorithm")
+        .reindex(index=sizes, columns=algorithms)
+    )
+
+    # Save CSV.
+    output_path = OUTPUT_DIR / "table10_greedy_execution_times.csv"
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    summary.to_csv(
+        output_path,
+        index_label="n",
+        float_format="%.3f",
+        na_rep=""
+    )
+
+    print(f"\n[SAVED] {output_path.relative_to(ROOT)}")
+
+    # Display results.
+    print("\nMean execution time (ms):")
+    print(summary.to_string(
+        na_rep="—",
+        float_format=lambda x: f"{x:.3f}"
+    ))
+
+    # Print LaTeX-ready rows.
+    print("\nLATEX-READY ROWS:")
+    print("n & Highest Value & Lowest Weight & Ratio \\\\")
+
+    for n, row in summary.iterrows():
+        values = [
+            f"{value:.3f}" if pd.notna(value) else "--"
+            for value in row
+        ]
+
+        print(f"{int(n)} & " + " & ".join(values) + r" \\")
+
+    # Save the number of completed instances used per mean.
+    counts = (
+        d.groupby(["n", "algorithm"])
+        .size()
+        .unstack("algorithm")
+        .reindex(index=sizes, columns=algorithms)
+        .fillna(0)
+        .astype(int)
+    )
+
+    counts_path = OUTPUT_DIR / "table10_greedy_execution_counts.csv"
+    counts.to_csv(counts_path, index_label="n")
+
+    print(f"\n[SAVED] {counts_path.relative_to(ROOT)}")
+    print("\nCompleted instances per strategy:")
+    print(counts.to_string())
+
+    print("\n[INFO] TIMEOUT and failed executions are excluded.")
+
+
 # --------------------------------------------------
 # Main
 # --------------------------------------------------
@@ -1279,6 +1715,10 @@ def main():
     plot_fractional(fractional)
     plot_bottom_up_time_vs_capacity(dp)
     plot_exhaustive_theoretical_space_complexity()
+    analyze_dp_correctness(dp, exhaustive)
+    generate_table7_values(exhaustive, dp)
+    generate_greedy_quality_gap_csv(fractional)
+    generate_table10_greedy_execution_csv(fractional)
 
 
     # Additional memory graphs from the separate *memory.csv files.
