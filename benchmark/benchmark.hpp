@@ -21,15 +21,11 @@
 
 using namespace std;
 
-
-// --------------------------------------------------
 // Memory monitor
-// --------------------------------------------------
 
 class PeakMemoryMonitor
 {
 private:
-
     HANDLE monitorThread;
     HANDLE stopEvent;
 
@@ -49,19 +45,16 @@ private:
 
     MonitorData data;
 
-    // --------------------------------------------------
     // Monitoring thread
-    // --------------------------------------------------
 
     static DWORD WINAPI monitorMemory(LPVOID parameter)
     {
-        MonitorData* monitor =
-            static_cast<MonitorData*>(parameter);
+        MonitorData *monitor =
+            static_cast<MonitorData *>(parameter);
 
         while (true)
         {
-            if (WaitForSingleObject(monitor->stopEvent, 1)
-                == WAIT_OBJECT_0)
+            if (WaitForSingleObject(monitor->stopEvent, 1) == WAIT_OBJECT_0)
             {
                 break;
             }
@@ -73,7 +66,7 @@ private:
 
             if (GetProcessMemoryInfo(
                     GetCurrentProcess(),
-                    reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+                    reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters),
                     sizeof(counters)))
             {
                 size_t workingSet =
@@ -97,14 +90,11 @@ private:
         return 0;
     }
 
-
-    // --------------------------------------------------
     // Read current memory
-    // --------------------------------------------------
 
     static bool getMemoryInfo(
-        size_t& workingSet,
-        size_t& privateMemory)
+        size_t &workingSet,
+        size_t &privateMemory)
     {
         PROCESS_MEMORY_COUNTERS_EX counters;
         ZeroMemory(&counters, sizeof(counters));
@@ -113,7 +103,7 @@ private:
 
         if (!GetProcessMemoryInfo(
                 GetCurrentProcess(),
-                reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+                reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters),
                 sizeof(counters)))
         {
             return false;
@@ -128,12 +118,8 @@ private:
         return true;
     }
 
-
 public:
-
-    // --------------------------------------------------
     // Constructor
-    // --------------------------------------------------
 
     PeakMemoryMonitor()
         : monitorThread(NULL),
@@ -158,8 +144,7 @@ public:
             NULL,
             TRUE,
             FALSE,
-            NULL
-        );
+            NULL);
 
         if (stopEvent == NULL)
         {
@@ -178,8 +163,7 @@ public:
             monitorMemory,
             &data,
             0,
-            NULL
-        );
+            NULL);
 
         if (monitorThread == NULL)
         {
@@ -191,10 +175,7 @@ public:
         }
     }
 
-
-    // --------------------------------------------------
     // Stop monitoring
-    // --------------------------------------------------
 
     void stop()
     {
@@ -209,8 +190,7 @@ public:
         // Wait until the thread has completely finished.
         WaitForSingleObject(
             monitorThread,
-            INFINITE
-        );
+            INFINITE);
 
         // The thread no longer accesses these values.
         peakWorkingSet = data.peakWorkingSet;
@@ -224,20 +204,14 @@ public:
         stopEvent = NULL;
     }
 
-
-    // --------------------------------------------------
     // Destructor
-    // --------------------------------------------------
 
     ~PeakMemoryMonitor()
     {
         stop();
     }
 
-
-    // --------------------------------------------------
     // Memory getters
-    // --------------------------------------------------
 
     size_t getBaselineBytes() const
     {
@@ -252,8 +226,8 @@ public:
     size_t getAdditionalPeakBytes() const
     {
         return peakWorkingSet > baselineWorkingSet
-            ? peakWorkingSet - baselineWorkingSet
-            : 0;
+                   ? peakWorkingSet - baselineWorkingSet
+                   : 0;
     }
 
     size_t getBaselinePrivateBytes() const
@@ -269,15 +243,12 @@ public:
     size_t getAdditionalPrivateBytes() const
     {
         return peakPrivate > baselinePrivate
-            ? peakPrivate - baselinePrivate
-            : 0;
+                   ? peakPrivate - baselinePrivate
+                   : 0;
     }
 };
 
-
-// --------------------------------------------------
 // Memory conversion
-// --------------------------------------------------
 
 inline double bytesToMB(size_t bytes)
 {
@@ -285,21 +256,17 @@ inline double bytesToMB(size_t bytes)
            (1024.0 * 1024.0);
 }
 
-
-// --------------------------------------------------
 // Normal benchmark:
 // Fractional and Dynamic Programming
-// --------------------------------------------------
 
 template <typename Result, typename Algorithm>
 void benchmark(
-    const vector<Instance>& instances,
-    const string& algorithmName,
+    const vector<Instance> &instances,
+    const string &algorithmName,
     Algorithm algorithm,
     int repetitions,
     int BATCH_SIZE,
-    ofstream& output
-)
+    ofstream &output)
 {
     if (repetitions <= 0 || BATCH_SIZE <= 0)
     {
@@ -312,7 +279,7 @@ void benchmark(
         throw runtime_error("Output file is not open");
     }
 
-    for (const Instance& instance : instances)
+    for (const Instance &instance : instances)
     {
         double totalTime = 0.0;
 
@@ -329,16 +296,15 @@ void benchmark(
             {
                 result = algorithm(
                     instance.items,
-                    instance.capacity
-                );
+                    instance.capacity);
             }
 
             auto end = chrono::steady_clock::now();
 
             double elapsed =
                 chrono::duration<double, micro>(
-                    end - start
-                ).count();
+                    end - start)
+                    .count();
 
             totalTime += elapsed / BATCH_SIZE;
         }
@@ -389,21 +355,17 @@ void benchmark(
     }
 }
 
-
-// --------------------------------------------------
 // Exhaustive benchmark:
 // Recursive DFS, Iterative DFS, BFS
-// --------------------------------------------------
 
 template <typename Algorithm>
 void benchmarkExhaustive(
-    const vector<Instance>& instances,
-    const string& algorithmName,
+    const vector<Instance> &instances,
+    const string &algorithmName,
     Algorithm algorithm,
     int repetitions,
-    ofstream& output,
-    double timeoutSeconds
-)
+    ofstream &output,
+    double timeoutSeconds)
 {
     if (repetitions <= 0 || timeoutSeconds < 0)
     {
@@ -416,7 +378,7 @@ void benchmarkExhaustive(
         throw runtime_error("Output file is not open");
     }
 
-    for (const Instance& instance : instances)
+    for (const Instance &instance : instances)
     {
         double totalTime = 0.0;
         double lastElapsed = 0.0;
@@ -436,24 +398,21 @@ void benchmarkExhaustive(
                 timeoutSeconds == 0
                     ? chrono::steady_clock::time_point::max()
                     : start + chrono::duration_cast<
-                        chrono::steady_clock::duration>(
-                            chrono::duration<double>(
-                                timeoutSeconds
-                            )
-                        );
+                                  chrono::steady_clock::duration>(
+                                  chrono::duration<double>(
+                                      timeoutSeconds));
 
             result = algorithm(
                 instance.items,
                 instance.capacity,
-                deadline
-            );
+                deadline);
 
             auto end = chrono::steady_clock::now();
 
             lastElapsed =
                 chrono::duration<double, micro>(
-                    end - start
-                ).count();
+                    end - start)
+                    .count();
 
             totalTime += lastElapsed;
 
@@ -529,6 +488,5 @@ void benchmarkExhaustive(
         output.flush();
     }
 }
-
 
 #endif

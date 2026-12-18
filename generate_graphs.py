@@ -1,30 +1,8 @@
-#!/usr/bin/env python3
-"""Generate timing, timeout, solution-quality, and memory graphs for the Knapsack project.
-
-Expected project layout:
-    project_root/
-      generate_graphs.py
-      results/
-        exhaustive/
-        dynamic_programming/
-        fractional/
-
-Run from the project root:
-    py generate_graphs.py
-
-Timing graphs are built from normal CSV files.
-Memory graphs are built only from files whose names end with "memory.csv".
-All graphs are saved in graphs/generated/.
-"""
-
 from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 
-
-# --------------------------------------------------
 # Paths and configuration
-# --------------------------------------------------
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
@@ -62,10 +40,7 @@ MEMORY_METRICS = {
     "additional_private_mb": "Additional Peak Private Memory (MB)",
 }
 
-
-# --------------------------------------------------
 # Common helpers
-# --------------------------------------------------
 
 def canonical_algorithm(name):
     """Convert different algorithm labels into one standard name."""
@@ -98,10 +73,7 @@ def save_plot(filename, output_directory=OUTPUT_DIR):
 
     print(f"[SAVED] {path.relative_to(ROOT)}")
 
-
-# --------------------------------------------------
 # Load normal benchmark CSV files (timing/results)
-# --------------------------------------------------
 
 def load_group(folder_name):
     """Load normal CSV files, excluding files ending in 'memory.csv'."""
@@ -168,10 +140,7 @@ def load_group(folder_name):
 
     return data
 
-
-# --------------------------------------------------
 # Exhaustive Search graphs
-# --------------------------------------------------
 
 def plot_exhaustive(data):
     d = available(data, GROUPS["exhaustive"])
@@ -251,13 +220,8 @@ def plot_exhaustive(data):
 
         save_plot("02_exhaustive_timeout_rate.png")
 
-
-
-
-# --------------------------------------------------
 # Exhaustive Search: solution correctness comparison
 # and largest solvable instance analysis
-# --------------------------------------------------
 
 def analyze_exhaustive_solutions(data):
     """
@@ -510,11 +474,7 @@ def analyze_exhaustive_completion(data):
     print("\nLargest Exhaustive Search sizes:")
     print(maximum.to_string(index=False))
 
-
-
-# --------------------------------------------------
 # Dynamic Programming graphs
-# --------------------------------------------------
 
 def plot_dp(data):
     d = available(data, GROUPS["dynamic_programming"])
@@ -578,10 +538,7 @@ def plot_dp(data):
 
         save_plot("04_dp_time_vs_capacity.png")
 
-
-# --------------------------------------------------
 # Exhaustive Search versus Dynamic Programming
-# --------------------------------------------------
 
 def plot_exhaustive_vs_dp(exhaustive, dp):
     ex = available(exhaustive, GROUPS["exhaustive"])
@@ -662,10 +619,7 @@ def plot_exhaustive_vs_dp(exhaustive, dp):
         f"{(OUTPUT_DIR / 'matched_0_1_instances.csv').relative_to(ROOT)}"
     )
 
-
-# --------------------------------------------------
 # Fractional Knapsack graphs
-# --------------------------------------------------
 
 def plot_fractional(data):
     d = available(data, GROUPS["fractional"])
@@ -800,9 +754,7 @@ def plot_fractional(data):
     )
 
 
-# --------------------------------------------------
 # Load memory benchmark CSV files
-# --------------------------------------------------
 
 def load_memory_group(folder_name):
     """Load only memory benchmark files ending in 'memory.csv'."""
@@ -883,10 +835,7 @@ def load_memory_group(folder_name):
 
     return data
 
-
-# --------------------------------------------------
 # Memory graphs
-# --------------------------------------------------
 
 def plot_memory_vs_n(data, folder_name, metric, ylabel):
     """Plot measured additional memory against the number of items."""
@@ -978,7 +927,6 @@ def plot_memory(data, folder_name):
     if folder_name == "dynamic_programming":
         for metric, ylabel in MEMORY_METRICS.items():
             plot_dp_memory_vs_capacity(data, metric, ylabel)
-
 
 
 def plot_bottom_up_time_vs_capacity(data):
@@ -1339,7 +1287,6 @@ def analyze_dp_correctness(dp, exhaustive):
     print(summary.to_string(index=False))
     print(f"\n[SAVED] {output.relative_to(ROOT)}")
 
-
 def generate_table7_values(exhaustive, dp):
     """
     Generate Table 7 from completed 0/1 benchmark executions.
@@ -1438,8 +1385,6 @@ def generate_table7_values(exhaustive, dp):
     print("\n[INFO] Only COMPLETED executions are included.")
     print("[INFO] Missing values mean no completed result was available.")
 
-
-
 def generate_greedy_quality_gap_csv(data):
     """
     Generate fractional greedy solution-quality gap CSVs.
@@ -1509,9 +1454,9 @@ def generate_greedy_quality_gap_csv(data):
 
     values["Greedy Ratio gap (%)"] = 0.0
 
-    # --------------------------------------------------
+
     # 1. Per-instance CSV
-    # --------------------------------------------------
+
 
     instance_path = OUTPUT_DIR / "greedy_quality_gap_by_instance.csv"
 
@@ -1523,9 +1468,9 @@ def generate_greedy_quality_gap_csv(data):
 
     print(f"[SAVED] {instance_path.relative_to(ROOT)}")
 
-    # --------------------------------------------------
+
     # 2. Mean and maximum gap grouped by n
-    # --------------------------------------------------
+
 
     summary = (
         values.groupby("n")
@@ -1567,7 +1512,6 @@ def generate_greedy_quality_gap_csv(data):
 
     print(f"\nInstances compared: {len(values)}")
     print("[INFO] Only instances completed by all three algorithms are included.")
-
 
 def generate_table10_greedy_execution_csv(data):
     """
@@ -1676,10 +1620,7 @@ def generate_table10_greedy_execution_csv(data):
 
     print("\n[INFO] TIMEOUT and failed executions are excluded.")
 
-
-# --------------------------------------------------
 # Main
-# --------------------------------------------------
 
 def main():
     print("Loading normal benchmark CSV files...")

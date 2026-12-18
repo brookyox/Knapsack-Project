@@ -15,9 +15,7 @@
 
 using namespace std;
 
-// --------------------------------------------------
 // Benchmark configuration
-// --------------------------------------------------
 
 struct BenchmarkConfig
 {
@@ -37,28 +35,25 @@ vector<BenchmarkConfig> problemSizes = {
     {"0020", 100, 100, 10, 5, 5, 1},
     {"0030", 100, 50, 5, 3, 3, 1},
     {"0050", 100, 20, 2, 1, 1, 1},
-    /*{"0075", 100, 20, 2, 1, 1, 1},
+    {"0075", 100, 20, 2, 1, 1, 1},
 
     {"0150", 50, 5, 1, 1, 1, 1},
     {"0250", 50, 2, 1, 1, 1, 1},
     {"0400", 50, 1, 1, 1, 1, 1},
     {"0650", 50, 1, 1, 1, 1, 1},
 
-    {"1000", 20, 1, 1, 1, 1, 1}
+    {"1000", 20, 1, 1, 1, 1, 1},
     {"1600", 20, 1, 1, 1, 1, 1},
     {"2500", 20, 1, 1, 1, 1, 1},
 
     {"4000", 10, 1, 1, 1, 1, 1},
-    {"10000", 10, 1, 1, 1, 1, 1}*/
-};
+    {"10000", 10, 1, 1, 1, 1, 1}};
 
 // Timeout for each Exhaustive execution, in seconds.
 // Set to 0 to disable timeout.
 const double EXHAUSTIVE_TIMEOUT_SECONDS = 1.0;
 
-// --------------------------------------------------
 // Algorithm function types
-// --------------------------------------------------
 
 // Fractional algorithms.
 struct Algorithm
@@ -87,10 +82,7 @@ struct ExhaustiveAlgorithmInfo
     TimedKnapsackAlgorithm function;
 };
 
-// --------------------------------------------------
 // Strategy structure
-// --------------------------------------------------
-
 struct Strategy
 {
     string name;
@@ -102,9 +94,7 @@ struct Strategy
     vector<ExhaustiveAlgorithmInfo> exhaustiveAlgorithms;
 };
 
-// --------------------------------------------------
 // All strategies and their algorithms
-// --------------------------------------------------
 
 vector<Strategy> strategies = {
 
@@ -137,9 +127,7 @@ vector<Strategy> strategies = {
       {"Iterative DFS", KnapsackDFSIterative},
       {"BFS", breadth_first_search}}}};
 
-// --------------------------------------------------
 // CSV header
-// --------------------------------------------------
 
 void writeCSVHeader(ofstream &output)
 {
@@ -154,9 +142,7 @@ void writeCSVHeader(ofstream &output)
            << "status,total_value,total_weight\n";
 }
 
-// --------------------------------------------------
 // Main
-// --------------------------------------------------
 
 int main()
 {
@@ -188,10 +174,7 @@ int main()
                 cout << "\nStrategy: "
                      << strategy.name << endl;
 
-                // ------------------------------------------
                 // Fractional algorithms
-                // ------------------------------------------
-
                 for (const Algorithm &algorithm :
                      strategy.fractionalAlgorithms)
                 {
@@ -224,9 +207,7 @@ int main()
                          << " completed!" << endl;
                 }
 
-                // ------------------------------------------
                 // Dynamic Programming algorithms
-                // ------------------------------------------
 
                 for (const KnapsackAlgorithmInfo &algorithm :
                      strategy.knapsackAlgorithms)
@@ -261,9 +242,7 @@ int main()
                          << " completed!" << endl;
                 }
 
-                // ------------------------------------------
                 // Exhaustive algorithms
-                // ------------------------------------------
 
                 for (const ExhaustiveAlgorithmInfo &algorithm :
                      strategy.exhaustiveAlgorithms)
